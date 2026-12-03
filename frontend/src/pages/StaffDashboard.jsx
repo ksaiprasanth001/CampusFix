@@ -32,6 +32,7 @@ const SELECT_CLASS =
 
 export default function StaffDashboard() {
   const [issues, setIssues] = useState([]);
+  const [categories, setCategories] = useState(ISSUE_CATEGORIES);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
   const [category, setCategory] = useState('All');
@@ -54,6 +55,14 @@ export default function StaffDashboard() {
 
   useEffect(() => {
     loadAllIssues();
+    issuesApi
+      .getMeta()
+      .then((res) => {
+        if (Array.isArray(res?.data?.categories) && res.data.categories.length > 0) {
+          setCategories(res.data.categories);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   function handleIssueUpdated(updatedIssue) {
@@ -168,7 +177,7 @@ export default function StaffDashboard() {
                   onChange={(e) => setCategory(e.target.value)}
                 >
                   <option value="All">All categories</option>
-                  {ISSUE_CATEGORIES.map((cat) => (
+                  {categories.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>

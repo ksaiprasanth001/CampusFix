@@ -7,26 +7,28 @@ const ALLOWED_MIME_TYPES = new Map([
   ['image/jpeg', '.jpg'],
   ['image/png', '.png'],
   ['image/webp', '.webp'],
-  ['image/gif', '.gif'],
 ]);
 
 function imageFileFilter(_req, file, cb) {
   if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
     return cb(
-      new AppError('Only JPG, PNG, WebP, or GIF images are allowed.', 400, {
-        image: 'Unsupported file format. Upload JPG, PNG, WebP, or GIF.',
+      new AppError('Only JPG, PNG, or WebP images are allowed.', 400, {
+        image: 'Unsupported file format. Upload JPG, PNG, or WebP.',
       })
     );
   }
   cb(null, true);
 }
 
-export function createUploadMiddleware(uploadsDir, { useMemory = false } = {}) {
+export function createUploadMiddleware(
+  uploadsDir,
+  { useMemory = false, maxFileSizeBytes = 5 * 1024 * 1024 } = {}
+) {
   if (useMemory) {
     return multer({
       storage: multer.memoryStorage(),
       fileFilter: imageFileFilter,
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: maxFileSizeBytes },
     });
   }
 
@@ -46,6 +48,6 @@ export function createUploadMiddleware(uploadsDir, { useMemory = false } = {}) {
   return multer({
     storage,
     fileFilter: imageFileFilter,
-    limits: { fileSize: 5 * 1024 * 1024 },
+    limits: { fileSize: maxFileSizeBytes },
   });
 }

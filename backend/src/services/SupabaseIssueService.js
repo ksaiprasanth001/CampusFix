@@ -160,14 +160,17 @@ export class SupabaseIssueService {
       throw new AppError(`Failed to submit issue: ${error?.message || 'Unknown error'}`, 400);
     }
 
-    // Record initial history entry
-    await client.from('issue_history').insert({
+    // Record initial history entry (server-side audit log after RLS-enforced issue insert)
+    const { error: historyError } = await this.#adminClient.from('issue_history').insert({
       issue_id: data.id,
       updated_by: currentUser.id,
       old_status: null,
       new_status: 'open',
       comment: 'Issue reported by student.',
     });
+    if (historyError) {
+      throw new AppError(`Failed to record issue history: ${historyError.message}`, 500);
+    }
 
     return this.#formatIssue(data);
   }
@@ -293,17 +296,24 @@ export class SupabaseIssueService {
         .order('created_at', { ascending: false }),
     ]);
 
+    const history = (historyRes.data || []).map((h) => ({
+      id: h.id,
+      oldStatus: h.old_status,
+      newStatus: h.new_status,
+      comment: h.comment,
+      createdAt: h.created_at,
+      updatedByName: h.actor?.full_name || 'System',
+      updatedByRole: h.actor?.role || 'staff',
+    }));
+
+    const latestStaffNote = [...history]
+      .reverse()
+      .find((h) => h.updatedByRole !== 'student' && h.comment)?.comment;
+
     return {
       ...issue,
-      history: (historyRes.data || []).map((h) => ({
-        id: h.id,
-        oldStatus: h.old_status,
-        newStatus: h.new_status,
-        comment: h.comment,
-        createdAt: h.created_at,
-        updatedByName: h.actor?.full_name || 'System',
-        updatedByRole: h.actor?.role || 'staff',
-      })),
+      resolutionNotes: issue.resolutionNotes || latestStaffNote || null,
+      history,
       assignments: (assignRes.data || []).map((a) => ({
         id: a.id,
         assignedTo: a.assigned_to,
@@ -446,14 +456,10 @@ export class SupabaseIssueService {
       priority: priority || existing.priority,
     };
 
-    if (internalNotes !== undefined) {
-      updates.internal_notes = internalNotes ? String(internalNotes).trim() : null;
-    }
-    if (resolutionNotes !== undefined) {
-      updates.resolution_notes = resolutionNotes ? String(resolutionNotes).trim() : null;
-    }
     if (status === 'resolved') {
       updates.resolved_at = new Date().toISOString();
+    } else if (status === 'reopened') {
+      updates.resolved_at = null;
     }
 
     const { error: updateErr } = await client
@@ -468,15 +474,19 @@ export class SupabaseIssueService {
     const historyComment =
       (comment && String(comment).trim()) ||
       (resolutionNotes && String(resolutionNotes).trim()) ||
+      (internalNotes && String(internalNotes).trim()) ||
       `Status changed from ${existing.status.replace('_', ' ')} to ${status.replace('_', ' ')}.`;
 
-    await client.from('issue_history').insert({
+    const { error: historyErr } = await this.#adminClient.from('issue_history').insert({
       issue_id: issueId,
       updated_by: currentUser.id,
       old_status: existing.status,
       new_status: status,
       comment: historyComment,
     });
+    if (historyErr) {
+      throw new AppError(`Failed to record issue history: ${historyErr.message}`, 500);
+    }
 
     // Notify student on status update
     await this.#adminClient.from('notifications').insert({
@@ -507,24 +517,32 @@ export class SupabaseIssueService {
       throw new AppError('Only resolved issues can be reopened.', 400);
     }
 
-    const { error: updateErr } = await client
+    const { data: updatedRow, error: updateErr } = await client
       .from('issues')
       .update({ status: 'reopened', resolved_at: null })
-      .eq('id', issueId);
+      .eq('id', issueId)
+      .select('id, status')
+      .maybeSingle();
 
     if (updateErr) {
       throw new AppError(`Failed to reopen issue: ${updateErr.message}`, 400);
     }
+    if (!updatedRow || updatedRow.status !== 'reopened') {
+      throw new AppError('Reopening resolved issues is not permitted by database policy.', 403);
+    }
 
     const reason = comment && String(comment).trim() ? String(comment).trim() : 'Issue reopened by student.';
 
-    await client.from('issue_history').insert({
+    const { error: historyError } = await this.#adminClient.from('issue_history').insert({
       issue_id: issueId,
       updated_by: currentUser.id,
       old_status: 'resolved',
       new_status: 'reopened',
       comment: reason,
     });
+    if (historyError) {
+      throw new AppError(`Failed to record issue history: ${historyError.message}`, 500);
+    }
 
     if (existing.assigned_to) {
       await this.#adminClient.from('notifications').insert({

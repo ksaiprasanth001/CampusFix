@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../app.js';
-import { Student, Staff, User } from '../models/User.js';
+import { Student, Staff, Admin, User, UserFactory } from '../models/User.js';
 
 describe('CampusFix REST API & OOP Models', () => {
   let server;
@@ -314,5 +314,64 @@ describe('CampusFix REST API & OOP Models', () => {
       headers: { Authorization: `Bearer ${studentToken}` },
     });
     assert.equal(delRes.status, 200);
+  });
+
+  it('Upload validation: rejects GIF and >5 MB uploads; OOP Admin permissions & role-escalation protection', async () => {
+    // Reject GIF
+    const gifForm = new FormData();
+    gifForm.append('title', 'GIF image test');
+    gifForm.append('category', 'Other');
+    gifForm.append('location', 'Hall 1');
+    gifForm.append('description', 'Testing that GIF images are rejected by upload middleware.');
+    gifForm.append('image', new Blob([new Uint8Array([0x47, 0x49, 0x46])], { type: 'image/gif' }), 'anim.gif');
+
+    const gifRes = await fetch(`${baseUrl}/api/issues`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${studentToken}` },
+      body: gifForm,
+    });
+    assert.equal(gifRes.status, 400);
+
+    // Reject >5 MB upload
+    const bigForm = new FormData();
+    bigForm.append('title', 'Oversized image test');
+    bigForm.append('category', 'Other');
+    bigForm.append('location', 'Hall 1');
+    bigForm.append('description', 'Testing that >5MB PNG images are rejected.');
+    bigForm.append('image', new Blob([new Uint8Array(5 * 1024 * 1024 + 512)], { type: 'image/png' }), 'big.png');
+
+    const bigRes = await fetch(`${baseUrl}/api/issues`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${studentToken}` },
+      body: bigForm,
+    });
+    assert.equal(bigRes.status, 400);
+
+    // Public registration ignores role escalation
+    const escRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Escalation Test',
+        email: 'escalation@campusfix.edu',
+        password: 'Password123',
+        role: 'admin',
+      }),
+    });
+    assert.equal(escRes.status, 201);
+    const escBody = await escRes.json();
+    assert.equal(escBody.data.user.role, 'student');
+
+    // Admin OOP model & UserFactory
+    const admin = UserFactory.fromDatabaseRow({
+      id: 'adm-1',
+      full_name: 'Admin User',
+      email: 'admin@campusfix.edu',
+      role: 'admin',
+    });
+    assert.ok(admin instanceof Admin);
+    assert.equal(admin.canAssignIssues(), true);
+    assert.equal(admin.canManageStaff(), true);
+    assert.equal(admin.canManageAllIssues(), true);
   });
 });

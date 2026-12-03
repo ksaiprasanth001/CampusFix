@@ -51,12 +51,12 @@ export default function ReportIssuePage() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      setFieldErrors((prev) => ({ ...prev, photo: 'Upload an image file.' }));
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFieldErrors((prev) => ({ ...prev, photo: 'Upload a JPG, PNG, or WebP image.' }));
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setFieldErrors((prev) => ({ ...prev, photo: 'Image must be smaller than 5 MB.' }));
+      setFieldErrors((prev) => ({ ...prev, photo: 'Image must be 5 MB or smaller.' }));
       return;
     }
 

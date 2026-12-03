@@ -45,7 +45,14 @@ export function createApp(config) {
   }
 
   const authMiddleware = createAuthMiddleware(authService, { isSupabase });
-  const upload = createUploadMiddleware(config.uploadsDir, { useMemory: isSupabase });
+  const upload = createUploadMiddleware(config.uploadsDir, {
+    useMemory: isSupabase,
+    maxFileSizeBytes: 5 * 1024 * 1024,
+  });
+  const avatarUpload = createUploadMiddleware(config.uploadsDir, {
+    useMemory: isSupabase,
+    maxFileSizeBytes: 2 * 1024 * 1024,
+  });
 
   app.use(
     cors({
@@ -83,7 +90,7 @@ export function createApp(config) {
   );
 
   if (isSupabase) {
-    app.use('/api/profile', createProfileRoutes(authService, storageService, authMiddleware, upload));
+    app.use('/api/profile', createProfileRoutes(authService, storageService, authMiddleware, avatarUpload));
     app.use('/api/notifications', createNotificationRoutes(issueService, authMiddleware));
     app.use('/api/admin', createAdminRoutes(authService, issueService, authMiddleware));
   }

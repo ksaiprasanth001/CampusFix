@@ -45,12 +45,12 @@ export default function ProfilePage() {
   function handleAvatarChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      setError('Please select a valid image file (JPG, PNG, WebP, or GIF).');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Please select a valid image file (JPG, PNG, or WebP).');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Profile picture must be 5 MB or smaller.');
+    if (file.size > 2 * 1024 * 1024) {
+      setError('Profile picture must be 2 MB or smaller.');
       return;
     }
     setError('');
@@ -124,7 +124,12 @@ export default function ProfilePage() {
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100">
                 <Camera className="size-4" />
                 Change photo
-                <input type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={handleAvatarChange}
+                />
               </label>
             </div>
 

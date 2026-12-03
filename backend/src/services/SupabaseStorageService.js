@@ -5,10 +5,12 @@ const MIME_TO_EXT = new Map([
   ['image/jpeg', 'jpg'],
   ['image/png', 'png'],
   ['image/webp', 'webp'],
-  ['image/gif', 'gif'],
 ]);
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const BUCKET_MAX_BYTES = {
+  'issue-images': 5 * 1024 * 1024,
+  'profile-images': 2 * 1024 * 1024,
+};
 
 export class SupabaseStorageService {
   #adminClient;
@@ -17,22 +19,24 @@ export class SupabaseStorageService {
     this.#adminClient = supabaseClients.adminClient;
   }
 
-  validateFile(file) {
+  validateFile(file, bucket = 'issue-images') {
     if (!file) return;
     if (!MIME_TO_EXT.has(file.mimetype)) {
-      throw new AppError('Only JPG, PNG, WebP, or GIF images are allowed.', 400, {
-        image: 'Unsupported file format. Upload JPG, PNG, WebP, or GIF.',
+      throw new AppError('Only JPG, PNG, or WebP images are allowed.', 400, {
+        image: 'Unsupported file format. Upload JPG, PNG, or WebP.',
       });
     }
-    if (file.size > MAX_FILE_BYTES) {
-      throw new AppError('Image must be 5 MB or smaller.', 400, {
-        image: 'Image must be 5 MB or smaller.',
+    const maxBytes = BUCKET_MAX_BYTES[bucket] ?? 5 * 1024 * 1024;
+    const maxMb = Math.round(maxBytes / (1024 * 1024));
+    if (file.size > maxBytes) {
+      throw new AppError(`Image must be ${maxMb} MB or smaller.`, 400, {
+        image: `Image must be ${maxMb} MB or smaller.`,
       });
     }
   }
 
   async uploadImage({ bucket, folder, userId, file, prefix = 'img' }) {
-    this.validateFile(file);
+    this.validateFile(file, bucket);
     const targetFolder = folder || userId;
     const ext = MIME_TO_EXT.get(file.mimetype) || 'jpg';
     const objectPath = `${targetFolder}/${prefix}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${ext}`;

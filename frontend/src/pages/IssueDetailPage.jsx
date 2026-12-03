@@ -69,6 +69,9 @@ export default function IssueDetailPage() {
 
   async function handleWithdraw() {
     if (!issue) return;
+    if (!window.confirm('Are you sure you want to withdraw this open report? This cannot be undone.')) {
+      return;
+    }
     setDeleting(true);
     setError('');
     try {
@@ -83,6 +86,9 @@ export default function IssueDetailPage() {
 
   async function handleReopen() {
     if (!issue) return;
+    if (!window.confirm('Reopen this resolved issue so campus staff can review it again?')) {
+      return;
+    }
     setReopening(true);
     setError('');
     try {

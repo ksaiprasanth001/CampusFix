@@ -5,13 +5,15 @@ export function notFoundHandler(req, _res, next) {
   next(new AppError(`Route not found: ${req.method} ${req.originalUrl}`, 404));
 }
 
-export function errorHandler(err, _req, res, _next) {
+export function errorHandler(err, req, res, _next) {
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
+      const isProfileUpload = req.originalUrl?.includes('/profile') || err.field === 'avatar';
+      const limitLabel = isProfileUpload ? '2 MB' : '5 MB';
       return res.status(400).json({
         success: false,
-        message: 'Image file size must be 5 MB or less.',
-        errors: { image: 'Image exceeds the 5 MB size limit.' },
+        message: `Image file size must be ${limitLabel} or less.`,
+        errors: { image: `Image exceeds the ${limitLabel} size limit.` },
       });
     }
     return res.status(400).json({

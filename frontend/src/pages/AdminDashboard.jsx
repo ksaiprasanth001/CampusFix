@@ -110,6 +110,7 @@ export default function AdminDashboard() {
     try {
       const res = await issuesApi.assignIssue(issueId, { assignedTo });
       setIssues((prev) => prev.map((i) => (i.id === issueId ? res.data : i)));
+      adminApi.getAnalytics().then((a) => setAnalytics(a.data || null)).catch(() => {});
       setNotice('Issue assigned successfully.');
     } catch (err) {
       setError(err.message || 'Failed to assign issue.');
@@ -122,6 +123,7 @@ export default function AdminDashboard() {
     try {
       const res = await issuesApi.updateStatus(issueId, patch);
       setIssues((prev) => prev.map((i) => (i.id === issueId ? res.data : i)));
+      adminApi.getAnalytics().then((a) => setAnalytics(a.data || null)).catch(() => {});
       setNotice('Issue updated.');
     } catch (err) {
       setError(err.message || 'Failed to update issue.');
@@ -157,6 +159,9 @@ export default function AdminDashboard() {
   }
 
   async function handleDeleteCategory(id) {
+    if (!window.confirm('Delete this category? Categories in use by existing issues cannot be deleted.')) {
+      return;
+    }
     setError('');
     setNotice('');
     try {
