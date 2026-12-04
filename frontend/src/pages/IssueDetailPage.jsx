@@ -7,6 +7,7 @@ import {
   Check,
   Clock3,
   History,
+  ImageOff,
   MapPin,
   RotateCcw,
   Star,
@@ -16,6 +17,7 @@ import {
 import DashboardLayout from '../components/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { ImagePreviewModal } from '../components/ImagePreviewModal';
 import { useAuth } from '../context/AuthContext';
 import { issuesApi, resolveAssetUrl } from '../services/api';
 import {
@@ -42,6 +44,10 @@ export default function IssueDetailPage() {
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [feedbackSuccess, setFeedbackSuccess] = useState('');
   const [error, setError] = useState('');
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [photoSrc, setPhotoSrc] = useState(null);
+  const [photoRefreshed, setPhotoRefreshed] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -132,6 +138,29 @@ export default function IssueDetailPage() {
   const currentIndex =
     normalizedStatus === 'reopened' ? 1 : STATUS_TIMELINE.indexOf(normalizedStatus);
   const photoUrl = resolveAssetUrl(issue?.imageUrl);
+
+  useEffect(() => {
+    setPhotoSrc(photoUrl);
+    setPhotoRefreshed(false);
+    setPhotoFailed(false);
+  }, [photoUrl]);
+
+  async function handlePhotoError() {
+    if (!photoRefreshed && issue?.id) {
+      setPhotoRefreshed(true);
+      try {
+        const res = await issuesApi.refreshImageUrl(issue.id);
+        const freshUrl = resolveAssetUrl(res?.data?.imageUrl);
+        if (freshUrl) {
+          setPhotoSrc(freshUrl);
+          return;
+        }
+      } catch {
+        // Fall through
+      }
+    }
+    setPhotoFailed(true);
+  }
 
   return (
     <DashboardLayout active={user?.role === 'staff' ? 'staff' : 'issues'}>
@@ -235,13 +264,24 @@ export default function IssueDetailPage() {
                     </p>
                   </div>
 
-                  {photoUrl && (
-                    <div className="relative mt-6 aspect-[16/9] overflow-hidden rounded-2xl bg-slate-100">
+                  {photoSrc && !photoFailed ? (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen(true)}
+                      className="relative mt-6 block aspect-[16/9] w-full overflow-hidden rounded-2xl bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      title="Click to view full-size photo"
+                    >
                       <img
-                        src={photoUrl}
+                        src={photoSrc}
                         alt={issue.title}
-                        className="size-full object-cover"
+                        onError={handlePhotoError}
+                        className="size-full object-cover transition hover:scale-[1.01]"
                       />
+                    </button>
+                  ) : (
+                    <div className="mt-6 flex items-center gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-xs text-slate-400">
+                      <ImageOff className="size-4 shrink-0" />
+                      <span>No photo was uploaded for this report.</span>
                     </div>
                   )}
                 </section>
@@ -430,6 +470,11 @@ export default function IssueDetailPage() {
           </>
         ) : null}
       </div>
+      <ImagePreviewModal
+        src={previewOpen ? photoSrc : null}
+        title={issue?.title}
+        onClose={() => setPreviewOpen(false)}
+      />
     </DashboardLayout>
   );
 }

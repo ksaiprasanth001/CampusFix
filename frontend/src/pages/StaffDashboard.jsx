@@ -18,6 +18,7 @@ import DashboardLayout from '../components/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
 import StaffIssueManager from '../components/StaffIssueManager';
 import LoadingSpinner from '../components/LoadingSpinner';
+import { ImagePreviewModal, IssuePhotoThumbnail } from '../components/ImagePreviewModal';
 import { issuesApi, notificationsApi } from '../services/api';
 import {
   ISSUE_CATEGORIES,
@@ -42,6 +43,7 @@ export default function StaffDashboard() {
   const [priority, setPriority] = useState('All');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [previewImage, setPreviewImage] = useState(null);
 
   async function loadAllIssues() {
     setLoading(true);
@@ -226,9 +228,11 @@ export default function StaffDashboard() {
               {filtered.map((issue) => (
                 <article key={issue.id} className="p-5">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
-                      <MapPin className="size-4" />
-                    </span>
+                    <IssuePhotoThumbnail
+                      issue={issue}
+                      onOpenPreview={setPreviewImage}
+                      className="size-20"
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Link
@@ -248,6 +252,11 @@ export default function StaffDashboard() {
                       <p className="mt-1 text-xs text-slate-500">
                         {issue.category} · {formatIssueLocation(issue)} · {dateLabel(issue.createdAt)}
                       </p>
+                      {issue.description && (
+                        <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">
+                          {issue.description}
+                        </p>
+                      )}
                       {(issue.studentName || issue.studentEmail) && (
                         <p className="mt-1 text-xs text-slate-400">
                           Reported by {issue.studentName ?? issue.studentEmail}
@@ -312,6 +321,11 @@ export default function StaffDashboard() {
           </div>
         </section>
       </div>
+      <ImagePreviewModal
+        src={previewImage?.src}
+        title={previewImage?.title}
+        onClose={() => setPreviewImage(null)}
+      />
     </DashboardLayout>
   );
 }

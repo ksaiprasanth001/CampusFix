@@ -180,6 +180,19 @@ export function createIssueRoutes(
     }
   });
 
+  router.get('/:id/image-url', async (req, res, next) => {
+    try {
+      if (isSupabase) {
+        const result = await issueService.getIssueImageUrl(req.params.id, req.accessToken);
+        return res.json({ success: true, data: result });
+      }
+      const issue = issueService.getIssueById(req.params.id, req.user);
+      res.json({ success: true, data: { imageUrl: issue.imageUrl || null } });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.get('/:id', async (req, res, next) => {
     try {
       if (isSupabase) {

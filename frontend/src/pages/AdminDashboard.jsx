@@ -11,12 +11,15 @@ import {
   Send,
   Star,
   Trash2,
+  UserCheck,
   UserPlus,
   Users,
+  Wrench,
 } from 'lucide-react';
 import DashboardLayout from '../components/DashboardLayout';
 import LoadingSpinner from '../components/LoadingSpinner';
 import StatusBadge from '../components/StatusBadge';
+import { ImagePreviewModal, IssuePhotoThumbnail } from '../components/ImagePreviewModal';
 import { adminApi, issuesApi } from '../services/api';
 import {
   ISSUE_PRIORITIES,
@@ -43,6 +46,7 @@ export default function AdminDashboard() {
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [previewImage, setPreviewImage] = useState(null);
 
   // New staff/admin form
   const [newUser, setNewUser] = useState({
@@ -197,6 +201,8 @@ export default function AdminDashboard() {
   const cards = [
     [ClipboardList, 'Total issues', analytics?.total ?? issues.length, 'bg-blue-50 text-blue-600'],
     [Clock3, 'Open / Reopened', (analytics?.byStatus?.open || 0) + (analytics?.byStatus?.reopened || 0), 'bg-amber-50 text-amber-600'],
+    [UserCheck, 'Assigned', analytics?.byStatus?.assigned || 0, 'bg-indigo-50 text-indigo-600'],
+    [Wrench, 'In progress', analytics?.byStatus?.in_progress || 0, 'bg-cyan-50 text-cyan-700'],
     [CheckCircle2, 'Resolved', analytics?.byStatus?.resolved || 0, 'bg-emerald-50 text-emerald-600'],
     [Star, 'Avg rating', analytics?.averageRating ? `${analytics.averageRating} / 5` : '—', 'bg-violet-50 text-violet-600'],
   ];
@@ -249,13 +255,15 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        <div className="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {cards.map(([Icon, label, value, style]) => (
             <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <span className={`grid size-10 place-items-center rounded-xl ${style}`}>
                 <Icon className="size-4.5" />
               </span>
-              <p className="mt-4 text-3xl font-extrabold text-[#071a38]">{value}</p>
+              <p className="mt-4 text-3xl font-extrabold text-[#071a38]">
+                {loading ? '—' : value}
+              </p>
               <p className="mt-1 text-xs font-semibold text-slate-500">{label}</p>
             </div>
           ))}
@@ -293,22 +301,25 @@ export default function AdminDashboard() {
             <div className="divide-y divide-slate-100">
               {filteredIssues.map((issue) => (
                 <div key={issue.id} className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Link
-                        to={`/issues/${issue.id}`}
-                        className="inline-flex items-center gap-1 font-bold text-slate-800 hover:text-blue-600"
-                      >
-                        {issue.issueNumber ? `${issue.issueNumber} · ` : ''}
-                        {issue.title}
-                        <ArrowUpRight className="size-3.5 text-slate-400" />
-                      </Link>
-                      <StatusBadge status={issue.status} />
+                  <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                    <IssuePhotoThumbnail issue={issue} onOpenPreview={setPreviewImage} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          to={`/issues/${issue.id}`}
+                          className="inline-flex items-center gap-1 font-bold text-slate-800 hover:text-blue-600"
+                        >
+                          {issue.issueNumber ? `${issue.issueNumber} · ` : ''}
+                          {issue.title}
+                          <ArrowUpRight className="size-3.5 text-slate-400" />
+                        </Link>
+                        <StatusBadge status={issue.status} />
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {issue.category} · {formatIssueLocation(issue)} · Reported by{' '}
+                        {issue.studentName || issue.studentEmail || 'Student'} · {dateLabel(issue.createdAt)}
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {issue.category} · {formatIssueLocation(issue)} · Reported by{' '}
-                      {issue.studentName || issue.studentEmail || 'Student'} · {dateLabel(issue.createdAt)}
-                    </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <select
@@ -568,6 +579,11 @@ export default function AdminDashboard() {
           </div>
         )}
       </div>
+      <ImagePreviewModal
+        src={previewImage?.src}
+        title={previewImage?.title}
+        onClose={() => setPreviewImage(null)}
+      />
     </DashboardLayout>
   );
 }

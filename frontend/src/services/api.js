@@ -170,6 +170,7 @@ export const issuesApi = {
   },
 
   getIssueById: (id) => request(`/api/issues/${id}`),
+  refreshImageUrl: (id) => request(`/api/issues/${id}/image-url`),
 
   createIssue: (formData) =>
     request('/api/issues', {

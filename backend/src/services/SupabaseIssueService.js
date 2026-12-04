@@ -643,12 +643,38 @@ export class SupabaseIssueService {
     return { id: notificationId, isRead: true };
   }
 
+  async getIssueImageUrl(issueId, accessToken) {
+    const client = this.#clientFor(accessToken);
+    const { data, error } = await client
+      .from('issues')
+      .select('id, image_url')
+      .eq('id', issueId)
+      .maybeSingle();
+
+    if (error || !data) {
+      throw new AppError('Complaint not found or access denied.', 404);
+    }
+
+    const imageUrl = data.image_url
+      ? await this.#storageService.createSignedUrl('issue-images', data.image_url)
+      : null;
+
+    return { imageUrl };
+  }
+
   async getAdminAnalytics(accessToken) {
     const client = this.#clientFor(accessToken);
     const [issuesRes, feedbackRes] = await Promise.all([
-      client.from('issues').select('status, priority, category:categories(name)'),
+      client.from('issues').select('id, status, priority, category:categories(name)'),
       client.from('feedback').select('rating, comment, created_at, issue_id, student:profiles!feedback_student_id_fkey(full_name)'),
     ]);
+
+    if (issuesRes.error) {
+      throw new AppError(`Failed to load issue analytics: ${issuesRes.error.message}`, 500);
+    }
+    if (feedbackRes.error) {
+      throw new AppError(`Failed to load feedback analytics: ${feedbackRes.error.message}`, 500);
+    }
 
     const rows = issuesRes.data || [];
     const fb = feedbackRes.data || [];
