@@ -85,9 +85,17 @@ export default function AdminDashboard() {
   }, []);
 
   const staffMembers = useMemo(
-    () => users.filter((u) => u.role === 'staff' || u.role === 'admin'),
+    () => users.filter((u) => u.role === 'staff'),
     [users]
   );
+
+  function formatStaffOption(member) {
+    const displayName = (member.fullName || member.name || '').trim();
+    if (!displayName || displayName === member.email) {
+      return member.email;
+    }
+    return `${displayName} — ${member.email}`;
+  }
 
   const filteredIssues = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -309,10 +317,12 @@ export default function AdminDashboard() {
                       onChange={(e) => handleAssign(issue.id, e.target.value)}
                       className={INPUT_CLASS}
                     >
-                      <option value="">Assign staff...</option>
+                      <option value="">
+                        {staffMembers.length === 0 ? 'No staff accounts available' : 'Assign staff...'}
+                      </option>
                       {staffMembers.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.name} ({m.role})
+                          {formatStaffOption(m)}
                         </option>
                       ))}
                     </select>
@@ -421,7 +431,7 @@ export default function AdminDashboard() {
                 {users.map((u) => (
                   <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                     <div>
-                      <p className="font-bold text-slate-800">{u.name}</p>
+                      <p className="font-bold text-slate-800">{(u.fullName || u.name || '').trim() || u.email}</p>
                       <p className="text-xs text-slate-500">
                         {u.email} {u.department ? `· ${u.department}` : ''}
                       </p>
@@ -507,7 +517,7 @@ export default function AdminDashboard() {
                 <option value="">Select recipient...</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.name} ({u.role})
+                    {formatStaffOption(u)} ({u.role})
                   </option>
                 ))}
               </select>

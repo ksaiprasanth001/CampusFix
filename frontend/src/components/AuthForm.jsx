@@ -15,6 +15,8 @@ export default function AuthForm({ mode, portal = 'student' }) {
   const navigate = useNavigate();
 
   const [name, setName] = useState('');
+  const [studentId, setStudentId] = useState('');
+  const [department, setDepartment] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -61,6 +63,16 @@ export default function AuthForm({ mode, portal = 'student' }) {
 
     if (mode === 'register') {
       if (name.trim().length < 2) nextFieldErrors.name = 'Enter your full name.';
+      if (studentId.trim().length < 2) {
+        nextFieldErrors.studentId = 'Enter your Student ID (at least 2 characters).';
+      } else if (studentId.trim().length > 40) {
+        nextFieldErrors.studentId = 'Student ID cannot exceed 40 characters.';
+      }
+      if (department.trim().length < 2) {
+        nextFieldErrors.department = 'Enter your department (at least 2 characters).';
+      } else if (department.trim().length > 80) {
+        nextFieldErrors.department = 'Department cannot exceed 80 characters.';
+      }
       if (!EMAIL_PATTERN.test(cleanEmail)) nextFieldErrors.email = 'Enter a valid college email.';
       if (password.length < 6) nextFieldErrors.password = 'Use at least 6 characters.';
       if (password !== confirmPassword) nextFieldErrors.confirmPassword = 'Passwords do not match.';
@@ -73,7 +85,14 @@ export default function AuthForm({ mode, portal = 'student' }) {
       setFieldErrors({});
       setPending(true);
       try {
-        await register({ name: name.trim(), email: cleanEmail, password });
+        await register({
+          name: name.trim(),
+          fullName: name.trim(),
+          email: cleanEmail,
+          password,
+          studentId: studentId.trim(),
+          department: department.trim(),
+        });
         navigate('/dashboard', { replace: true });
       } catch (err) {
         setError(err.message || 'An account with this email may already exist.');
@@ -101,7 +120,12 @@ export default function AuthForm({ mode, portal = 'student' }) {
       }
       navigate(getHomePathForRole(loggedInUser.role), { replace: true });
     } catch (err) {
-      setError(err.message || 'Email or password is incorrect.');
+      const msg = err.message || '';
+      setError(
+        /invalid login credentials/i.test(msg)
+          ? 'Incorrect email or password. Please check your credentials.'
+          : msg || 'Email or password is incorrect.'
+      );
     } finally {
       setPending(false);
     }
@@ -110,24 +134,60 @@ export default function AuthForm({ mode, portal = 'student' }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       {mode === 'register' && (
-        <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-slate-700">Full name</span>
-          <input
-            className={FIELD_CLASS}
-            name="name"
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Alex Johnson"
-          />
-          {fieldErrors.name && (
-            <span className="mt-1 block text-xs text-red-600">{fieldErrors.name}</span>
-          )}
-        </label>
+        <>
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-slate-700">Full name</span>
+            <input
+              className={FIELD_CLASS}
+              name="name"
+              autoComplete="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Alex Johnson"
+            />
+            {fieldErrors.name && (
+              <span className="mt-1 block text-xs text-red-600">{fieldErrors.name}</span>
+            )}
+          </label>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-slate-700">Student ID</span>
+              <input
+                className={FIELD_CLASS}
+                name="studentId"
+                required
+                value={studentId}
+                onChange={(e) => setStudentId(e.target.value)}
+                placeholder="e.g. CS2026-042"
+              />
+              {fieldErrors.studentId && (
+                <span className="mt-1 block text-xs text-red-600">{fieldErrors.studentId}</span>
+              )}
+            </label>
+
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-slate-700">Department</span>
+              <input
+                className={FIELD_CLASS}
+                name="department"
+                required
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                placeholder="e.g. Computer Science"
+              />
+              {fieldErrors.department && (
+                <span className="mt-1 block text-xs text-red-600">{fieldErrors.department}</span>
+              )}
+            </label>
+          </div>
+        </>
       )}
 
       <label className="block">
-        <span className="mb-2 block text-sm font-semibold text-slate-700">College email</span>
+        <span className="mb-2 block text-sm font-semibold text-slate-700">
+          {portal === 'staff' ? 'Staff or Admin Email' : 'College email'}
+        </span>
         <input
           className={FIELD_CLASS}
           name="email"
@@ -135,38 +195,42 @@ export default function AuthForm({ mode, portal = 'student' }) {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@college.edu"
+          placeholder={
+            portal === 'staff' ? 'Enter your staff or admin email' : 'you@college.edu'
+          }
         />
         {fieldErrors.email && (
           <span className="mt-1 block text-xs text-red-600">{fieldErrors.email}</span>
         )}
       </label>
 
-      <label className="block">
-        <span className="mb-2 block text-sm font-semibold text-slate-700">Password</span>
-        <span className="relative block">
-          <input
-            className={`${FIELD_CLASS} pr-12`}
-            name="password"
-            type={showPassword ? 'text' : 'password'}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="At least 6 characters"
-          />
-          <button
-            type="button"
-            aria-label={showPassword ? 'Hide password' : 'Show password'}
-            onClick={() => setShowPassword((value) => !value)}
-            className="absolute top-1/2 right-3 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          >
-            {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-          </button>
-        </span>
-        {fieldErrors.password && (
-          <span className="mt-1 block text-xs text-red-600">{fieldErrors.password}</span>
-        )}
-      </label>
+      {!forgotMode && (
+        <label className="block">
+          <span className="mb-2 block text-sm font-semibold text-slate-700">Password</span>
+          <span className="relative block">
+            <input
+              className={`${FIELD_CLASS} pr-12`}
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={mode === 'login' ? 'Enter your password' : 'At least 6 characters'}
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              onClick={() => setShowPassword((value) => !value)}
+              className="absolute top-1/2 right-3 -translate-y-1/2 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </span>
+          {fieldErrors.password && (
+            <span className="mt-1 block text-xs text-red-600">{fieldErrors.password}</span>
+          )}
+        </label>
+      )}
 
       {mode === 'register' && (
         <>

@@ -14,7 +14,15 @@ export class SupabaseAuthService {
     this.#storageService = storageService;
   }
 
-  validateRegistrationInput({ name, fullName, email, password }) {
+  validateRegistrationInput({
+    name,
+    fullName,
+    email,
+    password,
+    studentId,
+    department,
+    requireStudentFields = false,
+  }) {
     const errors = {};
     const resolvedName = fullName || name;
 
@@ -22,6 +30,20 @@ export class SupabaseAuthService {
       errors.name = 'Full name must be at least 2 characters long.';
     } else if (resolvedName.trim().length > 80) {
       errors.name = 'Full name cannot exceed 80 characters.';
+    }
+
+    if (requireStudentFields) {
+      if (!studentId || typeof studentId !== 'string' || studentId.trim().length < 2) {
+        errors.studentId = 'Student ID must be at least 2 characters long.';
+      } else if (studentId.trim().length > 40) {
+        errors.studentId = 'Student ID cannot exceed 40 characters.';
+      }
+
+      if (!department || typeof department !== 'string' || department.trim().length < 2) {
+        errors.department = 'Department must be at least 2 characters long.';
+      } else if (department.trim().length > 80) {
+        errors.department = 'Department cannot exceed 80 characters.';
+      }
     }
 
     if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim().toLowerCase())) {
@@ -51,18 +73,27 @@ export class SupabaseAuthService {
       fullName,
       email,
       password,
+      studentId,
+      department,
+      requireStudentFields: true,
     });
     if (!isValid) {
       throw new AppError('Validation failed. Please check your inputs.', 400, errors);
     }
 
     const cleanEmail = email.trim().toLowerCase();
+    const cleanStudentId = studentId.trim();
+    const cleanDepartment = department.trim();
 
     const { data: created, error: createError } = await this.#adminClient.auth.admin.createUser({
       email: cleanEmail,
       password,
       email_confirm: true,
-      user_metadata: { full_name: resolvedName },
+      user_metadata: {
+        full_name: resolvedName,
+        student_id: cleanStudentId,
+        department: cleanDepartment,
+      },
     });
 
     if (createError) {
@@ -78,9 +109,9 @@ export class SupabaseAuthService {
         id: userId,
         full_name: resolvedName,
         email: cleanEmail,
-        student_id: studentId ? String(studentId).trim() : null,
+        student_id: cleanStudentId,
         phone: phone ? String(phone).trim() : null,
-        department: department ? String(department).trim() : null,
+        department: cleanDepartment,
         role: 'student',
       },
       { onConflict: 'id' }

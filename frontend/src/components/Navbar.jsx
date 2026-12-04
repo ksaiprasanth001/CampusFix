@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Wrench, Menu, X, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getHomePathForRole } from '../utils/formatters';
 
 export default function Navbar() {
   const { user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const dashboardPath = user?.role === 'staff' ? '/staff/dashboard' : '/student/dashboard';
+  const dashboardPath = getHomePathForRole(user?.role);
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">

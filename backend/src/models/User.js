@@ -163,10 +163,13 @@ export class UserFactory {
   static fromDatabaseRow(row) {
     if (!row) return null;
 
+    const cleanName = (row.full_name || row.name || '').trim();
+    const displayName = cleanName || (row.email ? row.email.split('@')[0] : 'CampusFix User');
+
     const props = {
       id: row.id,
-      name: row.full_name || row.name,
-      fullName: row.full_name || row.name,
+      name: displayName,
+      fullName: displayName,
       email: row.email,
       passwordHash: row.password ?? null,
       studentId: row.student_id ?? null,

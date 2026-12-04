@@ -4,6 +4,8 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowUpRight,
+  Bell,
+  Check,
   CheckCircle2,
   CircleDot,
   ClipboardList,
@@ -16,7 +18,7 @@ import DashboardLayout from '../components/DashboardLayout';
 import StatusBadge from '../components/StatusBadge';
 import StaffIssueManager from '../components/StaffIssueManager';
 import LoadingSpinner from '../components/LoadingSpinner';
-import { issuesApi } from '../services/api';
+import { issuesApi, notificationsApi } from '../services/api';
 import {
   ISSUE_CATEGORIES,
   ISSUE_PRIORITIES,
@@ -33,6 +35,7 @@ const SELECT_CLASS =
 export default function StaffDashboard() {
   const [issues, setIssues] = useState([]);
   const [categories, setCategories] = useState(ISSUE_CATEGORIES);
+  const [notifications, setNotifications] = useState([]);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
   const [category, setCategory] = useState('All');
@@ -63,7 +66,22 @@ export default function StaffDashboard() {
         }
       })
       .catch(() => {});
+    notificationsApi
+      .list()
+      .then((res) => {
+        if (Array.isArray(res?.data)) setNotifications(res.data);
+      })
+      .catch(() => {});
   }, []);
+
+  async function handleMarkRead(id) {
+    try {
+      await notificationsApi.markRead(id);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    } catch {
+      // ignore
+    }
+  }
 
   function handleIssueUpdated(updatedIssue) {
     setIssues((prev) =>
@@ -139,9 +157,9 @@ export default function StaffDashboard() {
         <section className="mt-7 rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="font-bold text-[#071a38]">All campus reports</h2>
+              <h2 className="font-bold text-[#071a38]">Assigned issues</h2>
               <p className="mt-1 text-xs text-slate-400">
-                {filtered.length} of {issues.length} reports across campus
+                {filtered.length} of {issues.length} assigned issues
               </p>
             </div>
 
@@ -244,12 +262,54 @@ export default function StaffDashboard() {
               {filtered.length === 0 && (
                 <div className="py-16 text-center text-sm text-slate-500">
                   {issues.length === 0
-                    ? 'No campus reports have been submitted yet.'
-                    : 'No reports match your current filters.'}
+                    ? 'No issues are currently assigned to you.'
+                    : 'No assigned issues match your current filters.'}
                 </div>
               )}
             </div>
           )}
+        </section>
+
+        <section className="mt-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Bell className="size-4 text-blue-600" />
+              <h2 className="font-bold text-[#071a38]">Notifications</h2>
+            </div>
+            <span className="text-xs font-semibold text-slate-400">
+              {notifications.filter((n) => !n.isRead).length} unread
+            </span>
+          </div>
+          <div className="mt-4 space-y-2.5">
+            {notifications.length === 0 ? (
+              <p className="text-xs text-slate-400">No notifications yet.</p>
+            ) : (
+              notifications.slice(0, 6).map((n) => (
+                <div
+                  key={n.id}
+                  className={`flex flex-col justify-between gap-2 rounded-xl border p-3 text-xs sm:flex-row sm:items-center ${
+                    n.isRead
+                      ? 'border-slate-100 bg-slate-50 text-slate-500'
+                      : 'border-blue-100 bg-blue-50 text-slate-800'
+                  }`}
+                >
+                  <div>
+                    <p className="font-bold">{n.title}</p>
+                    <p className="mt-0.5">{n.message}</p>
+                  </div>
+                  {!n.isRead && (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkRead(n.id)}
+                      className="inline-flex shrink-0 items-center gap-1 font-bold text-blue-600 hover:underline"
+                    >
+                      <Check className="size-3" /> Mark read
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
         </section>
       </div>
     </DashboardLayout>
