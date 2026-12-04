@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { createApp } from '../app.js';
+import { parseClientUrls } from '../config/env.js';
 import { Student, Staff, Admin, User, UserFactory } from '../models/User.js';
 
 describe('CampusFix REST API & OOP Models', () => {
@@ -26,7 +27,7 @@ describe('CampusFix REST API & OOP Models', () => {
       jwtSecret: 'test_jwt_secret_123456',
       jwtExpiresIn: '1h',
       dbPath: ':memory:',
-      clientUrls: ['http://localhost:5173'],
+      clientUrls: parseClientUrls('http://localhost:5173,https://campus-fix-rho-jade.vercel.app/'),
       uploadsDir: tempUploadsDir,
     });
 
@@ -373,5 +374,44 @@ describe('CampusFix REST API & OOP Models', () => {
     assert.equal(admin.canAssignIssues(), true);
     assert.equal(admin.canManageStaff(), true);
     assert.equal(admin.canManageAllIssues(), true);
+  });
+
+  it('CORS: allows Vercel & localhost origins on OPTIONS preflight and blocks untrusted origins', async () => {
+    const parsed = parseClientUrls('https://campus-fix-rho-jade.vercel.app/, *');
+    assert.deepEqual(parsed, ['http://localhost:5173', 'https://campus-fix-rho-jade.vercel.app']);
+
+    // Production Vercel OPTIONS preflight
+    const vercelPreflight = await fetch(`${baseUrl}/api/issues`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://campus-fix-rho-jade.vercel.app',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'Authorization,Content-Type',
+      },
+    });
+    assert.equal(vercelPreflight.status, 204);
+    assert.equal(
+      vercelPreflight.headers.get('access-control-allow-origin'),
+      'https://campus-fix-rho-jade.vercel.app'
+    );
+    assert.equal(vercelPreflight.headers.get('access-control-allow-credentials'), 'true');
+
+    // Localhost dev OPTIONS preflight
+    const localPreflight = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:5173',
+        'Access-Control-Request-Method': 'POST',
+      },
+    });
+    assert.equal(localPreflight.status, 204);
+    assert.equal(localPreflight.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+
+    // Untrusted origin rejected
+    const evilRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://evil.example.com' },
+    });
+    assert.equal(evilRes.status, 403);
+    assert.equal(evilRes.headers.get('access-control-allow-origin'), null);
   });
 });

@@ -10,6 +10,7 @@ import { SupabaseIssueService } from './services/SupabaseIssueService.js';
 import { createAuthMiddleware } from './middleware/authMiddleware.js';
 import { createUploadMiddleware } from './middleware/uploadMiddleware.js';
 import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
+import { AppError } from './utils/AppError.js';
 import { createAuthRoutes } from './routes/authRoutes.js';
 import { createIssueRoutes } from './routes/issueRoutes.js';
 import { createProfileRoutes } from './routes/profileRoutes.js';
@@ -54,15 +55,20 @@ export function createApp(config) {
     maxFileSizeBytes: 2 * 1024 * 1024,
   });
 
+  const allowedOrigins = (config.clientUrls || []).map((url) => url.trim().replace(/\/+$/, ''));
+
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || config.clientUrls.includes(origin)) {
+        if (!origin || allowedOrigins.includes(origin)) {
           return callback(null, true);
         }
-        return callback(new Error(`Origin ${origin} not allowed by CORS policy.`));
+        return callback(new AppError(`Origin ${origin} not allowed by CORS policy.`, 403));
       },
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
       credentials: true,
+      optionsSuccessStatus: 204,
     })
   );
 
